@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>С Рождеством!</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Marck+Script&family=Montserrat:wght@300;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            font-family: 'Montserrat', sans-serif;
+            color: white;
+        }
+
+        /* Северное сияние (фон) */
+        .aurora {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(45deg, #0f172a 0%, #1e1b4b 50%, #312e81 100%);
+            z-index: -2;
+        }
+
+        .aurora::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(16, 185, 129, 0.1) 0%, rgba(59, 130, 246, 0.1) 30%, transparent 70%);
+            animation: drift 15s infinite linear;
+        }
+
+        @keyframes drift {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Снег */
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Елка */
+        .tree-container {
+            position: relative;
+            z-index: 10;
+            filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.1));
+            transition: filter 1.5s ease;
+        }
+
+        .tree-path {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.3);
+            stroke-width: 2;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: all 1.5s ease;
+        }
+
+        /* Состояние "Зажжено" */
+        .lit .tree-path {
+            stroke: #34d399; /* Emerald 400 */
+            filter: drop-shadow(0 0 5px #34d399) drop-shadow(0 0 10px #10b981);
+            animation: neonPulse 3s infinite alternate;
+        }
+        
+        .lit .star {
+            fill: #fbbf24;
+            filter: drop-shadow(0 0 10px #fbbf24) drop-shadow(0 0 20px #f59e0b);
+            transform: scale(1.2);
+        }
+
+        @keyframes neonPulse {
+            0% { stroke-opacity: 0.8; stroke-width: 2; }
+            100% { stroke-opacity: 1; stroke-width: 3; }
+        }
+
+        /* Текст */
+        .greeting {
+            font-family: 'Marck Script', cursive;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 2s ease;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+        }
+
+        .greeting.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Кнопка */
+        .magic-btn {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(5px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transition: all 0.3s ease;
+        }
+        .magic-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            transform: scale(1.05);
+        }
+        .magic-btn.hidden-btn {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col items-center justify-center relative">
+
+    <div class="aurora"></div>
+    <canvas id="snowCanvas"></canvas>
+
+    <!-- Основная сцена -->
+    <div class="flex flex-col items-center justify-center z-20 w-full max-w-md p-4 text-center">
+        
+        <div id="treeWrapper" class="tree-container mb-8 cursor-pointer relative">
+            <!-- Абстрактная SVG Елка -->
+            <svg width="200" height="300" viewBox="0 0 100 150" xmlns="http://www.w3.org/2000/svg">
+                <!-- Звезда -->
+                <path class="star transition-all duration-1000 ease-out origin-center" d="M50 5 L53 15 L63 15 L55 22 L58 32 L50 26 L42 32 L45 22 L37 15 L47 15 Z" fill="rgba(255,255,255,0.2)" />
+                
+                <!-- Линии елки (спираль) -->
+                <path class="tree-path" d="M50 25 
+                           Q 70 40, 50 55 
+                           Q 20 70, 50 85 
+                           Q 90 100, 50 115 
+                           Q 10 130, 50 145" />
+                
+                <!-- Дополнительные декоративные элементы -->
+                <circle cx="30" cy="50" r="1.5" class="tree-path" style="transition-delay: 0.1s"/>
+                <circle cx="70" cy="75" r="2" class="tree-path" style="transition-delay: 0.2s"/>
+                <circle cx="25" cy="100" r="2.5" class="tree-path" style="transition-delay: 0.3s"/>
+                <circle cx="80" cy="120" r="2" class="tree-path" style="transition-delay: 0.4s"/>
+            </svg>
+            
+            <!-- Подсказка (исчезнет) -->
+            <div id="hint" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-white/50 text-sm animate-pulse pointer-events-none">
+                
+            </div>
+        </div>
+
+        <!-- Кнопка действия -->
+        <button id="lightBtn" class="magic-btn px-8 py-3 rounded-full text-white font-semibold uppercase tracking-widest text-sm mb-6">
+            Сотворить чудо
+        </button>
+
+        <!-- Поздравительный текст -->
+        <div id="message" class="greeting text-center">
+            <h1 class="text-5xl md:text-6xl text-emerald-300 mb-4">С Рождеством!</h1>
+            <p class="text-lg md:text-xl text-slate-200 leading-relaxed max-w-sm mx-auto">
+                Пусть свет надежды озаряет ваш путь, а в доме всегда царят уют, мир и любовь.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // --- Логика Снега ---
+        const canvas = document.getElementById('snowCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        canvas.width = width;
+        canvas.height = height;
+
+        const snowflakes = [];
+        const snowflakeCount = 150;
+
+        class Snowflake {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.size = Math.random() * 3 + 1; // Размер от 1 до 4
+                this.speedY = Math.random() * 1 + 0.5; // Скорость падения
+                this.speedX = Math.random() * 1 - 0.5; // Боковое движение
+                this.opacity = Math.random() * 0.5 + 0.3;
+            }
+
+            update() {
+                this.y += this.speedY;
+                this.x += this.speedX;
+
+                // Перенос наверх, если улетел вниз
+                if (this.y > height) {
+                    this.y = -10;
+                    this.x = Math.random() * width;
+                }
+                // Перенос по бокам
+                if (this.x > width) this.x = 0;
+                if (this.x < 0) this.x = width;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.fill();
+            }
+        }
+
+        function initSnow() {
+            for (let i = 0; i < snowflakeCount; i++) {
+                snowflakes.push(new Snowflake());
+            }
+        }
+
+        function animateSnow() {
+            ctx.clearRect(0, 0, width, height);
+            snowflakes.forEach(flake => {
+                flake.update();
+                flake.draw();
+            });
+            requestAnimationFrame(animateSnow);
+        }
+
+        // Ресайз окна
+        window.addEventListener('resize', () => {
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = width;
+            canvas.height = height;
+        });
+
+        initSnow();
+        animateSnow();
+
+        // --- Интерактивность ---
+        const btn = document.getElementById('lightBtn');
+        const treeWrapper = document.getElementById('treeWrapper');
+        const message = document.getElementById('message');
+        const hint = document.getElementById('hint');
+
+        // Эффект конфетти (простой канвас взрыв)
+        function createFirework(x, y) {
+            const colors = ['#34d399', '#fbbf24', '#ffffff', '#60a5fa'];
+            for(let i=0; i<30; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const velocity = Math.random() * 3 + 2;
+                const size = Math.random() * 3;
+                
+                // Создаем временный элемент
+                const spark = document.createElement('div');
+                spark.style.position = 'absolute';
+                spark.style.left = x + 'px';
+                spark.style.top = y + 'px';
+                spark.style.width = size + 'px';
+                spark.style.height = size + 'px';
+                spark.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                spark.style.borderRadius = '50%';
+                spark.style.pointerEvents = 'none';
+                spark.style.transition = 'all 1s ease-out';
+                spark.style.zIndex = '50';
+                
+                document.body.appendChild(spark);
+
+                // Анимация разлета
+                requestAnimationFrame(() => {
+                    spark.style.transform = `translate(${Math.cos(angle) * 100}px, ${Math.sin(angle) * 100}px) scale(0)`;
+                    spark.style.opacity = '0';
+                });
+
+                setTimeout(() => spark.remove(), 1000);
+            }
+        }
+
+        btn.addEventListener('click', (e) => {
+            // Зажигаем елку
+            treeWrapper.classList.add('lit');
+            
+            // Скрываем кнопку
+            btn.classList.add('hidden-btn');
+            
+            // Показываем текст
+            message.classList.add('visible');
+
+            // Запускаем салют из звезды
+            const rect = treeWrapper.getBoundingClientRect();
+            // Координаты вершины елки (примерно)
+            const starX = rect.left + rect.width / 2;
+            const starY = rect.top + (rect.height * 0.1); 
+            
+            createFirework(starX, starY);
+
+            // Ускоряем снег немного для эффекта магии
+            snowflakes.forEach(f => f.speedY += 1);
+        });
+
+        // Также можно нажать на саму елку
+        treeWrapper.addEventListener('click', () => {
+            if (!treeWrapper.classList.contains('lit')) {
+                btn.click();
+            }
+        });
+
+    </script>
+</body>
+</html>
+
